@@ -188,16 +188,17 @@ function resolveFacFromParams(params, pageParams) {
 }
 
 // 検索APIを叩いてルート表示まで行う共通処理（doSearch / doToiletSearch / doCafeteriaSearch / doOtherFacilitySearch で共用）
-// 経路描画は屋外区間があると google.maps.Polyline/Marker を使うため、地図の初期化を待つ。
+// 経路描画は屋外区間があると google.maps.Polyline/Marker を使うため、地図の初期化を待つ
+// （読み込めないとき・MAP_WAIT_MS を過ぎたときは地図なしで進める。state.js の waitForMapReady）。
 // fromLabel・toLabel は鳳祭の案内人数集計（track.js）に記録する出発地・目的地の表示名。
 // pageParams は検索が成功したら URL に書き込む条件。restore は URL から自動で検索したときの指定
 // （startStep から始める。再読み込みで同じ検索をし直したときは、案内人数に数え直さない）。
 // レスポンスの dest_display は「目的地が最終区間の左右一覧に載っている場合」だけ入るため使わず、
 // 利用者が実際に指定した名前を呼び出し元から渡す。
 async function fetchRouteAndNavigate(url, fromLabel = "", toLabel = "", pageParams = null, restore = {}) {
-  await waitForMapReady();
   setLoading(true);
   try {
+    await waitForMapReady();
     const res = await ikunaviFetch(url);
     // 経路が無いとき（404）も API は error を JSON で返すので、読めればその内容を出す
     const data = await res.json().catch(() => null);

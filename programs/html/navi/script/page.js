@@ -34,7 +34,9 @@ function updateNavBar(node, step, total) {
 function switchView(view) {
   document.getElementById("map").style.display      = view === "map" ? "block" : "none";
   document.getElementById("svg-area").style.display = view === "svg" ? "block" : "none";
-  if (view === "map" && map) google.maps.event.trigger(map, "resize");
+  if (view !== "map") return;
+  if (hasMap()) google.maps.event.trigger(map, "resize");
+  else if (mapUnavailable) showMapUnavailableNote();
 }
 
 // プルトゥリフレッシュ防止（overscroll-behavior非対応ブラウザ向けフォールバック）

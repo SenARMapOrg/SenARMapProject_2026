@@ -6,20 +6,28 @@
 // ================================================================
 // Google Maps init
 // ================================================================
+// maps-loader.js が読み込む Google Maps のスクリプトから呼ばれる。
+// 検索が待ちきれずに（MAP_WAIT_MS）地図なしで案内を始めたあとに読み込めた場合は、ここで経路を描き直す
 function initMap() {
-  map = new google.maps.Map(document.getElementById("map"), {
-    zoom: 17,
-    center: { lat: 35.61035, lng: 139.55466 },
-    mapTypeControl: false,
-    streetViewControl: false,
-    fullscreenControl: false,
-    rotateControl: true,
-  });
-  mapReady = true;
-  if (_pendingMapCallback) {
-    const fn = _pendingMapCallback;
-    _pendingMapCallback = null;
-    fn();
+  try {
+    map = new google.maps.Map(document.getElementById("map"), {
+      zoom: 17,
+      center: { lat: 35.61035, lng: 139.55466 },
+      mapTypeControl: false,
+      streetViewControl: false,
+      fullscreenControl: false,
+      rotateControl: true,
+    });
+  } catch (e) {
+    markMapUnavailable(e);
+    return;
+  }
+  const lateForRoute = pathCoords.length > 0;
+  markMapReady();
+  if (lateForRoute) {
+    drawFullOutdoorRoute();
+    const node = pathCoords[currentStep];
+    if (node && node.building === 0 && node.lat != null) moveMapTo(node, currentStep);
   }
 }
 
@@ -36,6 +44,7 @@ function drawFullOutdoorRoute() {
 function updateOutdoorPolylines(step) {
   outdoorPolylines.forEach(p => p.setMap(null));
   outdoorPolylines = [];
+  if (!hasMap()) return;   // 地図を読み込めていない（maps-loader.js）。経路の線は描かない
 
   let seg = [], segIdx = [];
 
@@ -87,6 +96,7 @@ function updateOutdoorPolylines(step) {
 // Google Maps — step marker + route-direction heading
 // ================================================================
 function moveMapTo(node, step) {
+  if (!hasMap()) return;
   const pos = { lat: node.lat, lng: node.lng };
   if (!stepMarker) {
     stepMarker = new google.maps.Marker({

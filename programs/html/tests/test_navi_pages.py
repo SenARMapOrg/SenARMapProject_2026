@@ -24,6 +24,8 @@ OPTIONAL_IDS = {
     "event-badge",
     # 屋外ARの画面の案内。10種類の画面で共通に使うので、ar.js（arEnsureHud）が #ar-area の中に作る
     "ar-hud", "ar-hud-hint", "ar-hud-turn", "ar-xr-btn",
+    # Google Maps を読み込めなかったときに state.js（showMapUnavailableNote）が #map の中に作る案内
+    "map-unavailable",
 }
 
 SCRIPT_SRC = re.compile(r'<script src="([^"]+)"></script>')
