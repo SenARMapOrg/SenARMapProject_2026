@@ -31,17 +31,80 @@ if (EVENT_MODE) {
 
 let map;
 let mapReady = false;
-let _pendingMapCallback = null;
+let mapUnavailable = false;   // Google Maps を読み込めなかった（読み込みの失敗・キーの拒否など）
+let _mapWaiters = [];
 
-// Google Maps 読み込み完了(initMap)前に地図操作が必要な処理が来た場合は、
-// 読み込み完了まで保留してから実行する（教室一覧の表示自体はMapsを待たず即座に行うため）。
-function runWhenMapReady(fn) {
-  if (mapReady) fn();
-  else _pendingMapCallback = fn;
+// 検索が Google Maps の読み込みを待つ上限。これを過ぎたら地図なしで案内を始める
+// （屋内の案内は写真とフロアマップだけで動く。地図が後から読み込めたら initMap が経路を描き直す）
+const MAP_WAIT_MS = 8000;
+
+/** 屋外の地図（Google Maps）を描ける状態か。地図を使う処理は、これが偽なら何もしない */
+function hasMap() {
+  return mapReady && !!map;
 }
 
+function _resolveMapWaiters() {
+  const waiters = _mapWaiters;
+  _mapWaiters = [];
+  waiters.forEach(fn => fn());
+}
+
+// Google Maps 読み込み完了(initMap)まで待つ（教室一覧の表示自体は Maps を待たず即座に行う）。
+// 読み込みに失敗したとき・MAP_WAIT_MS を過ぎたときも待つのをやめる。地図を使えるかを true / false で返す
 function waitForMapReady() {
-  return new Promise(resolve => runWhenMapReady(resolve));
+  if (mapReady || mapUnavailable) return Promise.resolve(hasMap());
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(hasMap());
+    };
+    const timer = setTimeout(() => {
+      console.warn(`[ikunavi] Google Maps が ${MAP_WAIT_MS / 1000} 秒で読み込めないため、地図なしで案内します`);
+      finish();
+    }, MAP_WAIT_MS);
+    _mapWaiters.push(finish);
+  });
+}
+
+// initMap が呼ぶ（地図の準備ができた）
+function markMapReady() {
+  mapReady = true;
+  mapUnavailable = false;
+  document.getElementById("map-unavailable")?.remove();
+  _resolveMapWaiters();
+}
+
+// Google Maps を読み込めなかった。待っている検索を先へ進め、地図の場所に案内を出す
+function markMapUnavailable(reason) {
+  if (mapReady && reason !== "auth") return;
+  console.warn("[ikunavi] Google Maps を使えません:", reason);
+  mapReady = false;
+  mapUnavailable = true;
+  // キーの拒否は地図を作ったあとに届くことがある。それまでに描いた線・印を外す
+  [...outdoorPolylines, stepMarker, gpsMarker, gpsCircle].forEach(o => o && o.setMap(null));
+  outdoorPolylines = [];
+  stepMarker = gpsMarker = gpsCircle = null;
+  showMapUnavailableNote();
+  _resolveMapWaiters();
+}
+
+// 地図の場所に「読み込めませんでした」を出す。Google Maps はキーの拒否のとき #map の中身を
+// 自分のエラー表示で置き換えることがあるため、地図に切り替えるたび（switchView）にも呼ぶ
+function showMapUnavailableNote() {
+  const area = document.getElementById("map");
+  if (area && !document.getElementById("map-unavailable")) {
+    const note = document.createElement("div");
+    note.id = "map-unavailable";
+    note.setAttribute("role", "status");
+    note.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;"
+      + "padding:16px;text-align:center;font-size:13px;line-height:1.7;color:#555;background:#f3f3f3;z-index:5";
+    note.textContent = "屋外の地図を読み込めませんでした。写真と矢印で案内を続けられます（屋内の案内はそのまま使えます）。";
+    if (getComputedStyle(area).position === "static") area.style.position = "relative";
+    area.appendChild(note);
+  }
 }
 
 let searchMode    = "room";
