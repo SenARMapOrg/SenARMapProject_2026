@@ -54,6 +54,8 @@ function captureFacGPS() {
 }
 
 function renderGpsOnMap(lat, lng, accuracy) {
+  // 地図を読み込めていなくても、取得した現在地（gpsCoords）から検索はできる。地図には描かない
+  if (!hasMap()) { switchView("map"); return; }
   if (gpsMarker) gpsMarker.setMap(null);
   gpsMarker = new google.maps.Marker({
     position: { lat, lng }, map,
