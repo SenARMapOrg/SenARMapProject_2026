@@ -235,3 +235,6 @@ programs/html/data/
 
 # wrangler pages dev（Pages Functions を手元で動かす）が作る作業用フォルダ
 .wrangler/
+
+# 論文・予稿の原稿（権利の都合で GitHub には上げない。手元だけで管理する）
+paper/
